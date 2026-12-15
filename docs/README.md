@@ -77,11 +77,23 @@ Push to GitHub automatically after every note? [Y/n]:
 Created private GitHub repo you/dvlg-notes
 ```
 
-It uses the [GitHub CLI](https://cli.github.com) (`sudo apt install gh`). If you aren't logged
-in, it runs `gh auth login` for you. It also configures git to push with that login.
+### How dvlg talks to GitHub
 
-Notes only ever go to a private repo. If a repo with that name already exists and is public,
-setup stops and changes nothing.
+You don't need to change your GitHub login for dvlg. It works with whatever you already use:
+
+| You have | What happens |
+|---|---|
+| `gh` logged in through the browser | Fully automatic: dvlg creates the private repo for you. |
+| A fine-grained token (e.g. limited to a few repos) | If the token can't create repos, dvlg opens GitHub's "New repository" page with the name filled in and **Private** selected. Click **Create**, press Enter, and setup continues. Give the token access to the new repo with Contents: Read and write, or use an SSH key. |
+| An SSH key on GitHub, with or without `gh` | dvlg pushes and pulls over SSH, so no token is needed for syncing. |
+| Neither `gh` nor an SSH key | Create the repo on GitHub yourself; git asks for your login on the first push. |
+
+dvlg uses SSH whenever `ssh -T git@github.com` works. Otherwise it uses HTTPS with your existing git
+login.
+
+**Notes only ever go to a private repo.** Before using a repo, dvlg checks whether anyone can read
+it without logging in. That check uses no token, so it works however you're logged in. If the repo
+is public, setup stops and changes nothing.
 
 **On another machine,** run `dvlg setup` and enter the same repo name. It finds the existing repo
 and downloads your notes.
@@ -90,6 +102,7 @@ Without the questions (for scripts):
 
 ```bash
 dvlg setup --github dvlg-notes                         # create or reuse a private GitHub repo
+dvlg setup --github my-org/team-notes                  # a repo under another owner
 dvlg setup --remote git@gitlab.com:you/notes.git       # any other git remote
 dvlg setup --local                                     # this machine only
 dvlg setup --path ~/notes --github dvlg-notes          # custom location

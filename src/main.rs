@@ -486,7 +486,11 @@ struct SetupArgs {
 
 fn prompt(question: &str, default: &str) -> Result<String, String> {
     use std::io::Write;
-    print!("{question} [{default}]: ");
+    if default.is_empty() {
+        print!("{question}: ");
+    } else {
+        print!("{question} [{default}]: ");
+    }
     std::io::stdout().flush().map_err(|err| err.to_string())?;
     let mut answer = String::new();
     std::io::stdin()
@@ -535,8 +539,7 @@ fn setup(mut config: Config, args: SetupArgs) -> Result<(), String> {
     }
 
     if let Some(name) = github {
-        let login = github::ensure_login(interactive)?;
-        let repo = github::ensure_repo(&login, &name)?;
+        let repo = github::connect(&name, std::io::stdin().is_terminal())?;
         if repo.created {
             println!("Created private GitHub repo {}", repo.full_name);
         } else {
