@@ -23,12 +23,13 @@ This project uses a standard Rust CLI release flow. Follow the steps below for a
 
 - Create a git tag matching the version (for example, `v1.2.3`) and push it:
   `git tag v1.2.3 && git push origin v1.2.3`.
-- The Release workflow builds static Linux binaries (`dvlg-x86_64-linux.tar.gz`,
-  `dvlg-aarch64-linux.tar.gz`) with `.sha256` files and attaches them to the GitHub release.
-  It needs the `RELEASE_PAT` secret.
+- The Release workflow builds `dvlg-x86_64-linux.tar.gz`, `dvlg-aarch64-linux.tar.gz` and
+  `dvlg-x86_64-windows.zip`, each with a `.sha256` file, and attaches them to the GitHub release.
+  It uses the built-in workflow token (`permissions: contents: write`); no secret is needed.
 
 ## 5) Post-release checks
 
-- `install.sh` always installs the latest release, so check it on a clean machine:
-  `curl -fsSL https://raw.githubusercontent.com/lucifer955/dvlg-cli/main/install.sh | sh`
+- The installers always fetch the latest release, so check them on clean machines:
+  - Linux: `curl -fsSL https://raw.githubusercontent.com/lucifer955/dvlg-cli/main/install.sh | sh`
+  - Windows: `irm https://raw.githubusercontent.com/lucifer955/dvlg-cli/main/install.ps1 | iex`
 - Run `dvlg --version` and `dvlg setup --local`.

@@ -25,4 +25,4 @@ These rules apply to automated coding agents working in this repo.
 
 ## File layout
 - Notes live in a separate notes repo at `YYYY/MM/YYYY-MM-DD.md` (one Markdown file per day).
-- Config lives at `~/.config/dvlg/config.yaml`.
+- Config lives at `~/.config/dvlg/config.yaml` (`%APPDATA%\dvlg\config.yaml` on Windows).

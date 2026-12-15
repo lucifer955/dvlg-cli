@@ -15,11 +15,16 @@ pub struct Config {
     pub auto_commit: Option<bool>,
     /// Push after every commit (default: false).
     pub auto_push: Option<bool>,
-    /// Editor command; falls back to $VISUAL, $EDITOR, then `nano`.
+    /// Editor command; falls back to $VISUAL, $EDITOR, then `nano` (`notepad` on Windows).
     pub editor: Option<String>,
 }
 
+/// The config file: `$DVLG_CONFIG` if set, else `~/.config/dvlg/config.yaml`
+/// (`%APPDATA%\\dvlg\\config.yaml` on Windows).
 pub fn config_path() -> Result<PathBuf, String> {
+    if let Some(path) = std::env::var_os("DVLG_CONFIG").filter(|p| !p.is_empty()) {
+        return Ok(PathBuf::from(path));
+    }
     dirs::config_dir()
         .map(|base| base.join("dvlg").join("config.yaml"))
         .ok_or_else(|| "Could not resolve the config directory".to_string())
@@ -37,7 +42,7 @@ pub fn expand_home(path: &str) -> PathBuf {
     if path == "~" {
         return dirs::home_dir().unwrap_or_else(|| PathBuf::from(path));
     }
-    if let Some(rest) = path.strip_prefix("~/") {
+    if let Some(rest) = path.strip_prefix("~/").or_else(|| path.strip_prefix("~\\")) {
         if let Some(home) = dirs::home_dir() {
             return home.join(rest);
         }

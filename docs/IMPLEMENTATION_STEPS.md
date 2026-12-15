@@ -8,11 +8,12 @@
 - `sync` commits, pulls with rebase and pushes; `*.md merge=union` avoids same-day conflicts.
 - `add` (args, stdin or editor), `today`, `show`, `edit`, `list`, `search`, `todo`, `done`, `export`.
 - `make install` / `sudo make install` with bash, zsh and fish completions.
+- Windows support: `install.ps1`, Windows release build, editor via `cmd`, CI on Windows.
 - Unit tests plus end-to-end tests in `tests/cli.rs` (two machines syncing through a bare repo).
 
 ## Ideas
 
 - `dvlg import-yaml` to convert notes from the old `.dvlg/*.yaml` format.
 - Man page via `clap_mangen`.
-- `.deb` package via `cargo-deb` and Linux ARM builds in the release workflow.
+- `.deb` package via `cargo-deb`; macOS builds.
 - Daily template (e.g. a fixed set of headings) for new day files.

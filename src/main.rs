@@ -412,22 +412,37 @@ fn after_change(config: &Config, root: &Path, message: &str) -> Result<(), Strin
 }
 
 fn editor_command(config: &Config) -> String {
+    let fallback = if cfg!(windows) { "notepad" } else { "nano" };
     config
         .editor
         .clone()
         .or_else(|| std::env::var("VISUAL").ok().filter(|v| !v.is_empty()))
         .or_else(|| std::env::var("EDITOR").ok().filter(|v| !v.is_empty()))
-        .unwrap_or_else(|| "nano".to_string())
+        .unwrap_or_else(|| fallback.to_string())
+}
+
+/// Run the editor through the system shell, so editors with arguments
+/// (e.g. "code --wait") work.
+#[cfg(not(windows))]
+fn editor_process(editor: &str, path: &Path) -> Command {
+    let mut command = Command::new("sh");
+    command.arg("-c").arg(format!("{editor} \"$1\"")).arg("sh").arg(path);
+    command
+}
+
+#[cfg(windows)]
+fn editor_process(editor: &str, path: &Path) -> Command {
+    use std::os::windows::process::CommandExt;
+    // `cmd /S /C "..."` strips only the outer quotes, so the editor string is
+    // used exactly as configured (quote it yourself if its path has spaces).
+    let mut command = Command::new("cmd");
+    command.raw_arg(format!("/S /C \"{editor} \"{}\"\"", path.display()));
+    command
 }
 
 fn open_editor(config: &Config, path: &Path) -> Result<(), String> {
     let editor = editor_command(config);
-    // Run through the shell so editors with arguments (e.g. "code --wait") work.
-    let status = Command::new("sh")
-        .arg("-c")
-        .arg(format!("{editor} \"$1\""))
-        .arg("sh")
-        .arg(path)
+    let status = editor_process(&editor, path)
         .status()
         .map_err(|err| format!("Failed to start editor '{editor}': {err}"))?;
     if !status.success() {
