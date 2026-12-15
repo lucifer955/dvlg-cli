@@ -7,7 +7,9 @@ private GitHub repo. It works from any folder, offline, and the notes stay reada
 
 ---
 
-## Install (Linux)
+## Install
+
+### Linux
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/lucifer955/dvlg-cli/main/install.sh | sh
@@ -24,7 +26,7 @@ Then run `dvlg setup`. You also need `git`, and `gh` if you want GitHub sync:
 
 ```bash
 # A specific version, or a folder that doesn't need sudo
-curl -fsSL https://raw.githubusercontent.com/lucifer955/dvlg-cli/main/install.sh | DVLG_VERSION=v0.2.0 sh
+curl -fsSL https://raw.githubusercontent.com/lucifer955/dvlg-cli/main/install.sh | DVLG_VERSION=v0.3.0 sh
 curl -fsSL https://raw.githubusercontent.com/lucifer955/dvlg-cli/main/install.sh | DVLG_INSTALL_DIR=~/.local/bin sh
 
 # With Rust installed
@@ -38,6 +40,24 @@ Update: run the install command again. Uninstall: `sudo rm /usr/local/bin/dvlg`.
 </details>
 
 Run `dvlg` itself as your user, never with `sudo`: config and Git credentials are per-user.
+
+### Windows
+
+In PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/lucifer955/dvlg-cli/main/install.ps1 | iex
+```
+
+It installs `dvlg.exe` to `%LOCALAPPDATA%\Programs\dvlg` and adds that folder to your PATH. No admin
+rights are needed. Open a new terminal afterwards, then run `dvlg setup`. You also need git, and gh
+for GitHub sync:
+
+```powershell
+winget install Git.Git GitHub.cli
+```
+
+To update, run the install command again. To uninstall, delete that folder.
 
 ---
 
@@ -138,14 +158,15 @@ machines add notes to the same day without merge conflicts.
 
 ## Configuration
 
-`~/.config/dvlg/config.yaml`:
+`~/.config/dvlg/config.yaml` on Linux, `%APPDATA%\dvlg\config.yaml` on Windows. Set `DVLG_CONFIG`
+to use another file.
 
 ```yaml
 notes_path: /home/you/.local/share/dvlg/notes
 remote: git@github.com:you/my-notes.git
 auto_commit: true    # default true
 auto_push: false     # default false
-editor: null         # falls back to $VISUAL, $EDITOR, then nano
+editor: null         # falls back to $VISUAL, $EDITOR, then nano (notepad on Windows)
 ```
 
 ```bash

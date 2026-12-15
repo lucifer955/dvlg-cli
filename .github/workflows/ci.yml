@@ -12,7 +12,11 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,3 +29,47 @@ jobs:
 
       - name: Cargo test
         run: cargo test
+
+      - name: Test install.sh (Linux)
+        if: runner.os == 'Linux'
+        env:
+          GIT_AUTHOR_NAME: CI
+          GIT_AUTHOR_EMAIL: ci@example.com
+          GIT_COMMITTER_NAME: CI
+          GIT_COMMITTER_EMAIL: ci@example.com
+        run: |
+          cargo build --release
+          rel="$RUNNER_TEMP/release" && mkdir -p "$rel"
+          tar -czf "$rel/dvlg-x86_64-linux.tar.gz" -C target/release dvlg
+          (cd "$rel" && sha256sum dvlg-x86_64-linux.tar.gz > dvlg-x86_64-linux.tar.gz.sha256)
+          DVLG_BASE_URL="file://$rel" DVLG_INSTALL_DIR="$RUNNER_TEMP/bin" sh install.sh
+          export PATH="$RUNNER_TEMP/bin:$PATH" DVLG_CONFIG="$RUNNER_TEMP/dvlg.yaml"
+          dvlg setup --local --path "$RUNNER_TEMP/notes"
+          dvlg add "hello from linux"
+          dvlg today | grep "hello from linux"
+
+      - name: Test install.ps1 (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GIT_AUTHOR_NAME: CI
+          GIT_AUTHOR_EMAIL: ci@example.com
+          GIT_COMMITTER_NAME: CI
+          GIT_COMMITTER_EMAIL: ci@example.com
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo build --release
+          $rel = (New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\release").FullName
+          Compress-Archive -Path target\release\dvlg.exe -DestinationPath "$rel\dvlg-x86_64-windows.zip" -Force
+          $hash = (Get-FileHash "$rel\dvlg-x86_64-windows.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  dvlg-x86_64-windows.zip" | Out-File -Encoding ascii -NoNewline "$rel\dvlg-x86_64-windows.zip.sha256"
+          $env:DVLG_BASE_URL = $rel
+          $env:DVLG_INSTALL_DIR = "$env:RUNNER_TEMP\bin"
+          ./install.ps1
+          $env:DVLG_CONFIG = "$env:RUNNER_TEMP\dvlg.yaml"
+          dvlg setup --local --path "$env:RUNNER_TEMP\notes"
+          dvlg add "hello from windows"
+          $today = dvlg today | Out-String
+          Write-Host $today
+          if ($today -notmatch 'hello from windows') { throw 'note not found' }

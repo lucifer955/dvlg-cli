@@ -16,6 +16,7 @@ impl Machine {
         Machine { home: TempDir::new().unwrap(), bin: None }
     }
 
+    #[cfg(unix)]
     fn with_bin(bin: &Path) -> Self {
         Machine { home: TempDir::new().unwrap(), bin: Some(bin.to_path_buf()) }
     }
@@ -28,23 +29,14 @@ impl Machine {
         let home = self.home.path();
         let mut command = Command::new(env!("CARGO_BIN_EXE_dvlg"));
         if let Some(bin) = &self.bin {
-            let path = std::env::var("PATH").unwrap_or_default();
-            command.env("PATH", format!("{}:{path}", bin.display()));
+            let mut paths = vec![bin.clone()];
+            paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
+            command.env("PATH", std::env::join_paths(paths).unwrap());
         }
+        isolate(&mut command, home);
         command
             .args(args)
             .current_dir(home)
-            .env("HOME", home)
-            .env("XDG_CONFIG_HOME", home.join(".config"))
-            .env("XDG_DATA_HOME", home.join(".local/share"))
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env("GIT_AUTHOR_NAME", "Test")
-            .env("GIT_AUTHOR_EMAIL", "test@example.com")
-            .env("GIT_COMMITTER_NAME", "Test")
-            .env("GIT_COMMITTER_EMAIL", "test@example.com")
-            .env("EDITOR", "false")
-            .env_remove("VISUAL")
             .output()
             .unwrap()
     }
@@ -59,6 +51,27 @@ impl Machine {
         );
         String::from_utf8_lossy(&output.stdout).into_owned()
     }
+}
+
+/// Keep dvlg and git away from the real user's config and identity.
+fn isolate(command: &mut Command, home: &Path) {
+    let git_config = home.join(".gitconfig-test");
+    if !git_config.exists() {
+        std::fs::write(&git_config, "").unwrap();
+    }
+    command
+        .env("HOME", home)
+        .env("XDG_CONFIG_HOME", home.join(".config"))
+        .env("XDG_DATA_HOME", home.join(".local/share"))
+        .env("DVLG_CONFIG", home.join("dvlg-config.yaml"))
+        .env("GIT_CONFIG_GLOBAL", &git_config)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_AUTHOR_NAME", "Test")
+        .env("GIT_AUTHOR_EMAIL", "test@example.com")
+        .env("GIT_COMMITTER_NAME", "Test")
+        .env("GIT_COMMITTER_EMAIL", "test@example.com")
+        .env("EDITOR", "false")
+        .env_remove("VISUAL");
 }
 
 fn bare_remote(dir: &Path) -> String {
@@ -118,15 +131,10 @@ fn reads_note_from_stdin() {
     let machine = Machine::new();
     machine.ok(&["setup", "--path", machine.notes().to_str().unwrap()]);
 
-    let home = machine.home.path();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_dvlg"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_dvlg"));
+    isolate(&mut command, machine.home.path());
+    let mut child = command
         .args(["add"])
-        .env("HOME", home)
-        .env("XDG_CONFIG_HOME", home.join(".config"))
-        .env("GIT_AUTHOR_NAME", "Test")
-        .env("GIT_AUTHOR_EMAIL", "test@example.com")
-        .env("GIT_COMMITTER_NAME", "Test")
-        .env("GIT_COMMITTER_EMAIL", "test@example.com")
         .stdin(std::process::Stdio::piped())
         .spawn()
         .unwrap();
@@ -165,6 +173,7 @@ fn syncs_between_two_machines() {
     }
 }
 
+#[cfg(unix)]
 /// A stand-in for the GitHub CLI: `repo create` marks the repo as existing,
 /// and every call is logged so the test can check what dvlg asked for.
 fn fake_gh(dir: &Path, remote: &str) -> PathBuf {
@@ -194,6 +203,7 @@ esac
     bin
 }
 
+#[cfg(unix)]
 #[test]
 fn github_setup_creates_then_reuses_repo() {
     let shared = TempDir::new().unwrap();
@@ -217,6 +227,7 @@ fn github_setup_creates_then_reuses_repo() {
     assert!(calls.contains("repo create tester/my-notes --private"), "{calls}");
 }
 
+#[cfg(unix)]
 #[test]
 fn github_setup_refuses_public_repo() {
     let shared = TempDir::new().unwrap();
@@ -234,4 +245,19 @@ fn github_setup_refuses_public_repo() {
     // Nothing was set up: no notes repo and no config pointing at it.
     assert!(!machine.notes().exists());
     assert!(machine.dvlg(&["today"]).status.code() == Some(1));
+}
+
+#[test]
+fn edit_runs_configured_editor() {
+    let machine = Machine::new();
+    machine.ok(&["setup", "--path", machine.notes().to_str().unwrap()]);
+    machine.ok(&["add", "before edit"]);
+
+    // An "editor" that appends a line to the file it is given: exercises the
+    // shell invocation (sh on Unix, cmd on Windows) and the path quoting.
+    machine.ok(&["config", "set", "--editor", "echo from-editor >>"]);
+    machine.ok(&["edit"]);
+
+    let raw = machine.ok(&["show", "--raw"]);
+    assert!(raw.contains("before edit") && raw.contains("from-editor"), "{raw}");
 }
