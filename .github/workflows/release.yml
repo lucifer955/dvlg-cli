@@ -7,20 +7,19 @@ on:
 
 jobs:
   build-and-release:
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            artifact_name: dvlg-linux.tar.gz
-            asset_path: dvlg-linux.tar.gz
-          - os: macos-latest
-            artifact_name: dvlg-macos.tar.gz
-            asset_path: dvlg-macos.tar.gz
-          - os: windows-latest
-            artifact_name: dvlg-windows.zip
-            asset_path: dvlg-windows.zip
+          - runner: ubuntu-latest
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+
+    env:
+      TARGET: ${{ matrix.arch }}-unknown-linux-musl
+      ASSET: dvlg-${{ matrix.arch }}-linux.tar.gz
 
     steps:
       - name: Checkout
@@ -28,21 +27,25 @@ jobs:
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ env.TARGET }}
 
-      - name: Build release
-        run: cargo build --release
+      - name: Test
+        run: cargo test --locked
 
-      - name: Package (Linux/macOS)
-        if: runner.os != 'Windows'
-        run: tar -czf ${{ matrix.artifact_name }} -C target/release dvlg
+      - name: Build static binary
+        run: cargo build --release --locked --target "$TARGET"
 
-      - name: Package (Windows)
-        if: runner.os == 'Windows'
-        run: Compress-Archive -Path target/release/dvlg.exe -DestinationPath ${{ matrix.artifact_name }}
+      - name: Package
+        run: |
+          tar -czf "$ASSET" -C "target/$TARGET/release" dvlg
+          sha256sum "$ASSET" > "$ASSET.sha256"
 
-      - name: Create GitHub Release and upload asset
+      - name: Create GitHub Release and upload assets
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ matrix.asset_path }}
+          files: |
+            ${{ env.ASSET }}
+            ${{ env.ASSET }}.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_PAT }}

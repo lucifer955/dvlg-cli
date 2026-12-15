@@ -21,15 +21,14 @@ This project uses a standard Rust CLI release flow. Follow the steps below for a
 
 ## 4) Tag the release
 
-- Create a git tag matching the version (for example, `v1.2.3`).
-- Push the tag to the remote.
+- Create a git tag matching the version (for example, `v1.2.3`) and push it:
+  `git tag v1.2.3 && git push origin v1.2.3`.
+- The Release workflow builds static Linux binaries (`dvlg-x86_64-linux.tar.gz`,
+  `dvlg-aarch64-linux.tar.gz`) with `.sha256` files and attaches them to the GitHub release.
+  It needs the `RELEASE_PAT` secret.
 
-## 5) Publish
+## 5) Post-release checks
 
-- Publish to your distribution target (for example, crates.io).
-- Attach release notes to the GitHub release.
-
-## 6) Post-release checks
-
-- Verify the published version is available.
-- Smoke-test the installed CLI.
+- `install.sh` always installs the latest release, so check it on a clean machine:
+  `curl -fsSL https://raw.githubusercontent.com/lucifer955/dvlg-cli/main/install.sh | sh`
+- Run `dvlg --version` and `dvlg setup --local`.

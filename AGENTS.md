@@ -24,5 +24,5 @@ These rules apply to automated coding agents working in this repo.
 - Include examples for each new CLI command.
 
 ## File layout
-- Logs live under `.dvlg/YYYY/MM/DD.yaml`.
+- Notes live in a separate notes repo at `YYYY/MM/YYYY-MM-DD.md` (one Markdown file per day).
 - Config lives at `~/.config/dvlg/config.yaml`.
