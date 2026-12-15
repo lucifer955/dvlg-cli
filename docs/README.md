@@ -1,297 +1,167 @@
 # dvlg 🦀
 
-**A Git-backed CLI developer diary**
+**Daily notes in Markdown, synced to a private Git repo.**
 
-`dvlg` is a lightweight, open-source CLI tool that helps developers **track daily work, decisions, and progress** directly inside a Git repository.
-
-No cloud. No database. No UI.
-Just structured files + Git history.
+`dvlg` keeps one Markdown file per day in a Git repository of its own and syncs it to a
+private GitHub repo. It works from any folder, offline, and the notes stay readable on github.com.
 
 ---
 
-## Why dvlg?
-
-Most developers struggle to answer questions like:
-
-- _What did I work on last week?_
-- _Why did we make this architectural decision?_
-- _What changed during this sprint?_
-
-`dvlg` solves this by turning your daily work into **structured, versioned, searchable logs** that live alongside your code.
-
----
-
-## Key Ideas
-
-- 📁 **Files, not a database** — logs are plain YAML
-- 🌱 **Git is the storage engine** — history, diffs, blame come for free
-- ⚡ **CLI-first** — log work in seconds
-- 🔍 **Searchable & exportable**
-- 📴 **Works offline**
-- 🦀 **Written in Rust**
-
----
-
-## Installation
-
-### From source (recommended during early development)
+## Install (Linux)
 
 ```bash
-git clone https://github.com/yourname/dvlg
-cd dvlg
-cargo install --path .
+curl -fsSL https://raw.githubusercontent.com/lucifer955/dvlg-cli/main/install.sh | sh
 ```
 
-### From prebuilt binaries (planned)
+The script downloads the latest release for your CPU (x86_64 or ARM64) and checks its checksum. It
+installs to `/usr/local/bin`, asking for your sudo password if needed. No Rust is required.
 
-Download from GitHub Releases and place the binary in your `PATH`.
+Then run `dvlg setup`. You also need `git`, and `gh` if you want GitHub sync:
+`sudo apt install git gh`.
+
+<details>
+<summary>Other ways to install</summary>
+
+```bash
+# A specific version, or a folder that doesn't need sudo
+curl -fsSL https://raw.githubusercontent.com/lucifer955/dvlg-cli/main/install.sh | DVLG_VERSION=v0.2.0 sh
+curl -fsSL https://raw.githubusercontent.com/lucifer955/dvlg-cli/main/install.sh | DVLG_INSTALL_DIR=~/.local/bin sh
+
+# With Rust installed
+cargo install --git https://github.com/lucifer955/dvlg-cli
+
+# From a clone (also installs shell completions)
+make && sudo make install
+```
+
+Update: run the install command again. Uninstall: `sudo rm /usr/local/bin/dvlg`.
+</details>
+
+Run `dvlg` itself as your user, never with `sudo`: config and Git credentials are per-user.
 
 ---
 
-## Quick Start (2 minutes)
+## Set up the notes repo
 
-### 1. Initialize in a Git repo
+Run the guided setup and press Enter to accept the defaults:
 
 ```bash
-cd my-project
-dvlg init
+dvlg setup
 ```
-
-Creates:
 
 ```text
-.dvlg/
+Where should notes be stored? [~/.local/share/dvlg/notes]:
+Sync notes to a private GitHub repo? [Y/n]:
+GitHub repo name [dvlg-notes]:
+Push to GitHub automatically after every note? [Y/n]:
+Created private GitHub repo you/dvlg-notes
+```
+
+It uses the [GitHub CLI](https://cli.github.com) (`sudo apt install gh`). If you aren't logged
+in, it runs `gh auth login` for you. It also configures git to push with that login.
+
+Notes only ever go to a private repo. If a repo with that name already exists and is public,
+setup stops and changes nothing.
+
+**On another machine,** run `dvlg setup` and enter the same repo name. It finds the existing repo
+and downloads your notes.
+
+Without the questions (for scripts):
+
+```bash
+dvlg setup --github dvlg-notes                         # create or reuse a private GitHub repo
+dvlg setup --remote git@gitlab.com:you/notes.git       # any other git remote
+dvlg setup --local                                     # this machine only
+dvlg setup --path ~/notes --github dvlg-notes          # custom location
+```
+
+---
+
+## Daily use
+
+```bash
+dvlg add went for a run -t health        # quotes optional
+dvlg add -k todo "renew passport"        # kinds: note, todo, idea, til, decision
+dvlg add                                 # opens your editor for a longer note
+echo "meeting notes..." | dvlg add -t work
+
+dvlg today                               # today's notes
+dvlg show yesterday                      # also: -3, 2026-12-01, --raw
+dvlg edit                                # open today's file in your editor
+
+dvlg list                                # last 7 days; also --week, --month, --days N
+dvlg list --tag work --kind decision
+dvlg search passport
+
+dvlg todo                                # open todos with IDs
+dvlg done 2026-12-15:2                   # mark one done
+
+dvlg export --month > december.md
+dvlg sync                                # commit, pull --rebase, push
+```
+
+Every change is committed automatically. To push after every change too:
+
+```bash
+dvlg config set --auto-push true
+```
+
+---
+
+## Storage format
+
+```text
+~/.local/share/dvlg/notes/
+├── .gitattributes          # *.md merge=union
 └── 2026/
+    └── 12/
+        └── 2026-12-15.md
 ```
 
-If dvlg is not initialized, commands like `today`, `list`, `search`, `export`, and `decisions` will exit with an error and prompt you to run `dvlg init`.
+```markdown
+# 2026-12-15 Tuesday
+
+## 09:14 #health
+
+went for a run
+
+## 10:02 [todo] #home
+
+renew passport
+```
+
+Each `## HH:MM [kind] #tags` heading starts an entry. You can edit the files by hand. `dvlg`
+only appends, and it reads any `## ` heading as an entry. The `.gitattributes` union merge lets two
+machines add notes to the same day without merge conflicts.
 
 ---
 
-### 2. Log your work
+## Configuration
 
-```bash
-dvlg add "Investigated Service Bus retry behavior"
-```
-
-This will:
-
-- Append an entry to today’s log
-- Capture Git context (repo, branch, commit)
-- Optionally auto-commit the log
-
----
-
-### 3. View today’s progress
-
-```bash
-dvlg today
-```
-
-Example output:
-
-```text
-2026-02-09
-- Investigated Service Bus retry behavior
-- Added exponential backoff to worker
-- Updated architecture.yaml
-```
-
----
-
-## Daily Usage
-
-### Add an entry
-
-```bash
-dvlg add "Fixed retry logic in worker"
-```
-
-### List recent activity
-
-```bash
-dvlg list --week
-dvlg list --month
-```
-
-### Search logs
-
-```bash
-dvlg search "service bus"
-```
-
-### Push log repo
-
-If you configured `log_repo_path`, push its commits:
-
-```bash
-dvlg push
-```
-
----
-
-## Git Integration
-
-`dvlg` is designed to **embrace Git**, not replace it.
-
-By default:
-
-- Logs are written to `.dvlg/YYYY/MM/DD.yaml`
-- Each entry can auto-commit to Git
-- Logs are branch-aware
-
-You get:
-
-- Full history
-- Diffs over time
-- Blame and attribution
-- Easy backups via any Git remote
-
----
-
-## Exporting Logs
-
-Generate summaries for standups, reports, or reviews.
-
-```bash
-dvlg export --week --format markdown
-dvlg export --month --format text
-```
-
-Example use cases:
-
-- Sprint summaries
-- Status updates
-- Performance reviews
-
----
-
-## Decisions (ADR-Lite)
-
-Log decisions without ceremony:
-
-```bash
-dvlg add --decision \
-  "Chose Service Bus over Event Grid due to ordering guarantees"
-```
-
-Later:
-
-```bash
-dvlg decisions
-```
-
-This gives you **decision history** without heavyweight ADR processes.
-
----
-
-## Storage schema
-
-Logs are stored as YAML arrays at:
-
-```text
-.dvlg/YYYY/MM/DD.yaml
-```
-
-Each entry has the following required fields:
-
-- `timestamp` (RFC 3339)
-- `message`
-- `tags` (array, can be empty)
-- `decision` (bool)
-- `git` object: `repo`, `branch`, `commit`
-
-Example entry:
+`~/.config/dvlg/config.yaml`:
 
 ```yaml
-- timestamp: "2026-02-10T09:14:22Z"
-  message: "Investigated Service Bus retry behavior"
-  tags: ["service-bus", "retries"]
-  decision: false
-  git:
-    repo: "/home/nhk/projects/order-platform"
-    branch: "main"
-    commit: "a1b2c3d"
+notes_path: /home/you/.local/share/dvlg/notes
+remote: git@github.com:you/my-notes.git
+auto_commit: true    # default true
+auto_push: false     # default false
+editor: null         # falls back to $VISUAL, $EDITOR, then nano
 ```
-
----
-
-## Configuration (Optional)
-
-Global config file:
-
-```yaml
-# ~/.config/dvlg/config.yaml
-auto_commit: true
-default_project: order-platform
-editor: vim
-log_repo_path: /path/to/dvlg-logs
-log_repo_remote: https://github.com/yourname/dvlg-logs.git
-```
-
-Use `log_repo_path` to store logs (and auto-commit) in a separate Git repo. If omitted, dvlg writes to the current repo. Use `log_repo_remote` to configure the remote URL used by `dvlg push`.
-
-### Configure via CLI
-
-Show current config:
 
 ```bash
 dvlg config show
+dvlg config set --editor "code --wait"
+dvlg config set --editor ""              # empty string clears a value
 ```
 
-Set values:
+The old `log_repo_path` and `log_repo_remote` keys are still read.
+
+---
+
+## Shell completions
+
+`sudo make install` installs them. To generate one by hand:
 
 ```bash
-dvlg config set --log-repo-path /path/to/dvlg-logs
-dvlg config set --log-repo-remote https://github.com/yourname/dvlg-logs.git
-dvlg config set --auto-commit true
+dvlg completions bash > ~/.local/share/bash-completion/completions/dvlg
 ```
-
----
-
-## What dvlg Is Not
-
-- ❌ Not a task manager
-- ❌ Not a note-taking app
-- ❌ Not a cloud service
-- ❌ Not AI-dependent
-
-It’s a **developer logbook**, optimized for real engineering work.
-
----
-
-## Roadmap (Planned)
-
-- Architecture file linking
-- Git hook integration
-- Weekly summaries
-- Optional LLM-based summarization (opt-in)
-- Plugin system
-
----
-
-## Philosophy
-
-> If Git disappears tomorrow, dvlg still makes sense.
-> If AI disappears tomorrow, dvlg still works.
-
-The tool is designed to be:
-
-- deterministic
-- inspectable
-- boring in the best way
-
----
-
-## License
-
-MIT
-
----
-
-## Contributing
-
-Contributions, ideas, and feedback are welcome.
-Open an issue or submit a PR.
-
----
