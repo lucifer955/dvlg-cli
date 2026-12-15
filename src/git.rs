@@ -3,8 +3,14 @@ use std::process::Command;
 
 /// Run a command and return trimmed stdout, or stderr as the error.
 pub fn run(program: &str, args: &[&str]) -> Result<String, String> {
+    run_with_env(program, args, &[])
+}
+
+/// Like [`run`], with extra environment variables.
+pub fn run_with_env(program: &str, args: &[&str], env: &[(&str, &str)]) -> Result<String, String> {
     let output = Command::new(program)
         .args(args)
+        .envs(env.iter().copied())
         .output()
         .map_err(|err| format!("Failed to run {program}: {err}"))?;
     if !output.status.success() {

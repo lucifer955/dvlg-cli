@@ -8,6 +8,8 @@
 - `sync` commits, pulls with rebase and pushes; `*.md merge=union` avoids same-day conflicts.
 - `add` (args, stdin or editor), `today`, `show`, `edit`, `list`, `search`, `todo`, `done`, `export`.
 - `make install` / `sudo make install` with bash, zsh and fish completions.
+- GitHub setup works with fine-grained tokens, SSH keys or no `gh`: browser fallback for repo
+  creation, SSH preferred for sync, token-free check that the repo is private.
 - Windows support: `install.ps1`, Windows release build, editor via `cmd`, CI on Windows.
 - Unit tests plus end-to-end tests in `tests/cli.rs` (two machines syncing through a bare repo).
 
