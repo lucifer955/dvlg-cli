@@ -513,14 +513,14 @@ fn setup(mut config: Config, args: SetupArgs) -> Result<(), String> {
         && !local
         && std::io::stdin().is_terminal();
 
-    let default_root = config::default_notes_path()?;
     let root: PathBuf = match path {
         Some(path) => expand_home(&path),
         None if interactive => {
             println!("Setting up dvlg. Press Enter to accept the [default].\n");
+            let default_root = config::default_notes_path()?;
             expand_home(&prompt("Where should notes be stored?", &default_root.to_string_lossy())?)
         }
-        None => default_root,
+        None => config::default_notes_path()?,
     };
     let root = if root.is_absolute() {
         root

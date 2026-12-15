@@ -61,7 +61,6 @@ fn isolate(command: &mut Command, home: &Path) {
     }
     command
         .env("HOME", home)
-        .env("USERPROFILE", home)
         .env("XDG_CONFIG_HOME", home.join(".config"))
         .env("XDG_DATA_HOME", home.join(".local/share"))
         .env("DVLG_CONFIG", home.join("dvlg-config.yaml"))
